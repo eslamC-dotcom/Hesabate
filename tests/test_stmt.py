@@ -33,7 +33,9 @@ for need in ['🧾 *حسابك عندنا*', '📅 11/11', '📅 14/11', '🔹 �
 if '▫️' in u: BAD.append('user: مفروض مفيش رصيد سابق')
 if '100 ج' in z or '📅 01/11' in z or '📅 1/11' in z: BAD.append('zero: لسه بيعرض اللي قبل الصفر: ' + z)
 if '💰 الرصيد: 50 ج' not in z: BAD.append('zero: الرصيد بعد الصفر غلط: ' + z)
-if l.count('💰 الرصيد') != 10 or 'رصيد سابق: عليك 40 ج' not in l or 'الرصيد المتبقي: 140 جنيه' not in l: BAD.append('long: آخر 10 حركات غلط: ' + l)
+if 'رصيد سابق: عليك 40 ج' not in l or 'الرصيد المتبقي: 140 جنيه' not in l or '📋 *حركات سابقة (مختصر)*' not in l: BAD.append('long: آخر 10 حركات غلط: ' + l)
+if l.count('📅') != 5 or l.count('💰 الرصيد: ') != 5 or 'الرصيد بعدها: 90 ج' not in l or ' · سلف: 10 ج' not in l: BAD.append('long: لازم 5 مختصرة + 5 بالتفصيل: ' + l)
+if l.index('📋') > l.index('📅') or l.count('🔹') != 1: BAD.append('long: ترتيب المختصر/التفصيل غلط: ' + l)
 if 'حسابنا خالص' not in p or p.count('💰 الرصيد') != 2: BAD.append('paid: الحساب الخالص غلط: ' + p)
 nt = OUT['notes']
 if '📝 ثمن بضاعة' not in nt or nt.count('📝') != 1: BAD.append('notes: الملاحظات غلط (لازم ملاحظة المستخدم بس): ' + nt)

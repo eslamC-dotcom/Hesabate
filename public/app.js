@@ -2464,9 +2464,18 @@ function stmtMsg(name,head,extra){
   L.push('🧾 *حسابك عندنا*',LN,'');
   if(Math.abs(prior)>0.004)L.push('▫️ رصيد سابق: '+(prior*pos>0?'عليك ':'ليك عندي ')+fmt(Math.abs(prior))+' ج','');
   /* حركات مجمّعة بالتاريخ، وتحت كل حركة الرصيد */
-  const groups=[];
-  rows.forEach((x,i)=>{
-    const d=dm(x.t),g=groups.length&&groups[groups.length-1].d===d?groups[groups.length-1]:(groups.push({d:d,items:[]}),groups[groups.length-1]);
+  /* لو وصلنا لـ 10 حركات (من غير بداية صفر): أول 5 مختصرين تحت بعض، وآخر 5 بالتفصيل */
+  const nb=rows.length>=MAX?rows.length-5:0,groups=[];
+  if(nb){
+    L.push('📋 *حركات سابقة (مختصر)*');
+    rows.slice(0,nb).forEach((x,i)=>{
+      const o=x.op&&opBy(x.op),lbl=o?o.l:stmtLbl(x,W[x.type]),up=sg(x)===pos;
+      L.push((up?(i===0?'🔹':'➕'):'➖')+' '+dm(x.t)+' · '+lbl+': '+fmt(x.amt)+' ج');
+    });
+    L.push('💰 الرصيد بعدها: '+fmt(r2(pos*run[from+nb-1]))+' ج','',LN,'');
+  }
+  rows.slice(nb).forEach((x,j)=>{
+    const i=nb+j,d=dm(x.t),g=groups.length&&groups[groups.length-1].d===d?groups[groups.length-1]:(groups.push({d:d,items:[]}),groups[groups.length-1]);
     g.items.push({x:x,bal:r2(pos*run[from+i]),first:i===0});
   });
   groups.forEach((g,gi)=>{
