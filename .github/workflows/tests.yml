@@ -21,3 +21,5 @@ jobs:
       - run: python3 tests/test_sms_match.py
       - run: python3 tests/test_stmt.py
       - run: python3 tests/test_date.py
+      - run: python3 tests/test_sms_debtor.py
+      - run: python3 tests/test_goods.py

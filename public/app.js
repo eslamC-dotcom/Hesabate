@@ -20,11 +20,12 @@ const TYPES={
   repay_in:{l:'رجّع لي',long:'حد رجّع لي',to:1,person:1,dir:1,debt:-1},
   borrow:{l:'استلفت',long:'استلفت من حد، أو حد سابلي فلوس أمانة',to:1,person:1,dir:1,debt:-1},
   repay_out:{l:'سدّدت',long:'سدّدت لحد، أو رجّعت أمانة',from:1,person:1,dir:-1,debt:1},
+  goods:{l:'بضاعة عليه',long:'بضاعة أخدها حد على الحساب (من غير ما فلوس تتحرك)',person:1,dir:0,debt:1},
   aloan:{l:'سلفة لحساب',long:'حساب سلّف حساب تاني (مثلًا جيبي سلّف الدكان)',from:1,to:1,dir:0},
   arepay:{l:'سداد لحساب',long:'حساب سدّد لحساب تاني اللي كان واخده منه',from:1,to:1,dir:0},
   adj:{l:'تسوية',long:'تسوية',dir:0}
 };
-const ENTRY_ORDER=['exp','inc','xfer','lend','repay_in','borrow','repay_out','aloan','arepay'];
+const ENTRY_ORDER=['exp','inc','xfer','lend','goods','repay_in','borrow','repay_out','aloan','arepay'];
 const S={accounts:[],tx:[],meta:{seen:[],last:{},kw:{}}};
 const ui={tab:'home',fAcc:'all',fKind:'all',q:'',limit:200,mOff:0,rOff:0,rScope:'all',fRange:'all',fCat:'all'};
 const freshMeta=()=>({seen:[],last:{},kw:{},contacts:[],smsBal:{}});
@@ -91,6 +92,7 @@ function flowText(x){
     case 'inc':return (x.cat||'دخل')+' ← '+A(x.to);
     case 'xfer':return A(x.from)+' ← '+A(x.to);
     case 'lend':return A(x.from)+' ← '+x.person+' (سلفة)';
+    case 'goods':return x.person+' ← بضاعة على الحساب';
     case 'repay_in':return x.person+' ← '+A(x.to)+' (رجّع لي)';
     case 'borrow':return x.person+' ← '+A(x.to)+' (استلفت)';
     case 'repay_out':return A(x.from)+' ← '+x.person+' (سداد)';
@@ -453,8 +455,8 @@ function personInfo(){
   const nm=E.person.trim();if(!nm)return null;
   const p=people().find(q=>q.name===nm);return p||{name:nm,bal:0,last:0};
 }
-const TGROUPS=[['فلوسي',['exp','inc','xfer']],['الناس',['lend','repay_in','borrow','repay_out']],['بين حساباتي',['aloan','arepay']]];
-const TCHIP={exp:'مصروف',inc:'دخل',xfer:'تحويل بين حساباتي',lend:'سلّفت حد',repay_in:'حد رجّع لي',borrow:'استلفت من حد',repay_out:'سدّدت لحد',aloan:'حساب سلّف حساب',arepay:'حساب سدّد حساب'};
+const TGROUPS=[['فلوسي',['exp','inc','xfer']],['الناس',['lend','goods','repay_in','borrow','repay_out']],['بين حساباتي',['aloan','arepay']]];
+const TCHIP={exp:'مصروف',inc:'دخل',xfer:'تحويل بين حساباتي',lend:'سلّفت حد',goods:'بضاعة على الحساب',repay_in:'حد رجّع لي',borrow:'استلفت من حد',repay_out:'سدّدت لحد',aloan:'حساب سلّف حساب',arepay:'حساب سدّد حساب'};
 const hasPicker=()=>!!(navigator.contacts&&navigator.contacts.select);
 function entryDyn(){
   const T=TYPES[E.type];
@@ -956,7 +958,7 @@ Object.assign(ACT,{
 });
 
 /* خُطّاف للاختبارات التلقائية فقط (بيشتغل لما الرابط فيه ?__test) */
-if(/[?&]__test\b/.test(location.search))window.__hs={parseMsg:(...a)=>parseMsg(...a),splitMsgs:(...a)=>splitMsgs(...a),guessAcc:(...a)=>guessAcc(...a),stmtMsg:(...a)=>stmtMsg(...a)};
+if(/[?&]__test\b/.test(location.search))window.__hs={parseMsg:(...a)=>parseMsg(...a),splitMsgs:(...a)=>splitMsgs(...a),guessAcc:(...a)=>guessAcc(...a),stmtMsg:(...a)=>stmtMsg(...a),meta:()=>S.meta};
 
 /* ---------- التقارير والميزانية وتصدير CSV ---------- */
 const isBiz=a=>!!a&&(a.kind==='shop'||a.kind==='work');
@@ -2120,8 +2122,8 @@ function setItemType(it,t){
 }
 function flowEnds(type,from,to,person){
   const T=TYPES[type],pn=person&&person.trim()?person.trim():'الشخص';
-  const L=T.from?accName(from):({inc:'مصدر خارجي',repay_in:pn,borrow:pn}[type]||'—');
-  const R=T.to?accName(to):({exp:'مصروف',lend:'سلفة لـ '+pn,repay_out:'سداد لـ '+pn}[type]||'—');
+  const L=T.from?accName(from):({inc:'مصدر خارجي',repay_in:pn,borrow:pn,goods:'بضاعتك'}[type]||'—');
+  const R=T.to?accName(to):({exp:'مصروف',lend:'سلفة لـ '+pn,repay_out:'سداد لـ '+pn,goods:'بضاعة لـ '+pn}[type]||'—');
   return {L:L,R:R,lf:!!T.from,rt:!!T.to};
 }
 /* ملخص المسار في شاشة التسجيل + زر التحويل بين الحسابات */
@@ -2149,7 +2151,14 @@ smsItemHtml=function(it,i,auto){
     it.init=1;it.sacc=it.sacc||it.acc;
     const lm=it.num&&(S.meta.numOp||{})[(it.dir||'out')+'|'+it.num];
     if(lm&&TYPES[lm.type]){setItemType(it,lm.type);it.person=lm.person||it.person;if(lm.op&&opBy(lm.op)){it.op=lm.op;it.note=opBy(lm.op).l+' · '+it.num}}
-    else{const t=suggestType(it);if(t&&t!==it.type&&TYPES[t])setItemType(it,t)}
+    else{
+      const pr=it.person&&people().find(q=>q.name===it.person);
+      let t=suggestType(it);
+      if(pr&&it.dir==='in'&&pr.bal>0)t='repay_in';
+      else if(pr&&it.dir==='out'&&pr.bal<0)t='repay_out';
+      if(t&&t!==it.type&&TYPES[t])setItemType(it,t);
+      if(pr&&(t==='repay_in'||t==='repay_out'))it.hint='الرقم ده بتاع «'+pr.name+'» '+(pr.bal>0?'وعليه ليك ':'وليه عندك ')+fmt(Math.abs(pr.bal))+' ج، فاقترحت سداد.';
+    }
   }
   const AU=auto?' data-auto="1"':'',T=TYPES[it.type],accs=liveAccs();
   const sel=(act,val)=>'<select data-in="'+act+'" data-i="'+i+'"'+AU+' id="'+act+i+(auto?'a':'')+'" aria-label="الحساب">'+accs.map(a=>'<option value="'+esc(a.id)+'"'+(a.id===val?' selected':'')+'>'+esc(a.name)+'</option>').join('')+'</select>';
@@ -2161,6 +2170,7 @@ smsItemHtml=function(it,i,auto){
     +'<span class="dirb '+(it.dir==='in'?'in':'out')+'">'+(it.dir==='in'?'داخل':(it.dir==='out'?'خارج':'؟'))+'</span></div>'
     +'<div class="smeta">'+esc(dayLabel(it.t))+' '+esc(timeLabel(it.t))+(it.addr?' · '+esc(it.addr):'')+'</div>'
     +(it.dir==null?'<div class="warn">مش عارف الاتجاه، اختار النوع الصح.</div>':'')
+    +(it.hint?'<div class="warn" style="background:var(--accent-bg,#e8f5ee);color:inherit">💡 '+esc(it.hint)+'</div>':'')
     +'<div class="lbl2">إيه الحركة دي؟</div><div class="chips" style="margin:6px 0 4px">'
     +Q.map(q=>'<button class="chip sm'+((q[0].indexOf('op:')===0?it.op===q[0].slice(3):(it.type===q[0]&&!it.op))?' on':'')+'" data-act="smsQuick" data-t="'+q[0]+'" data-i="'+i+'"'+AU+'>'+q[1]+'</button>').join('')+'</div>'
     +'<div class="flow2"><div class="fbox from"><span class="lbl2">طالع من</span>'+left+'</div><div class="far">←</div><div class="fbox to"><span class="lbl2">داخل إلى</span>'+right+'</div></div>';
@@ -2446,7 +2456,7 @@ function stmtMsg(name,head,extra){
   const all=all0.filter(x=>!(x.feeOf&&all0.some(y=>y.id===x.feeOf))).map(x=>{
     const f=all0.filter(y=>y.feeOf&&y.feeOf===x.id).reduce((n,y)=>n+y.amt,0);
     return f?Object.assign({},x,{amt:Math.round((x.amt+f)*100)/100}):x});
-  const W={lend:'سلف',repay_in:'سداد',borrow:'حساب فاتورة',repay_out:'سداد ليك'};
+  const W={lend:'سلف',goods:'بضاعة على الحساب',repay_in:'سداد',borrow:'حساب فاتورة',repay_out:'سداد ليك'};
   const sg=x=>TYPES[x.type].debt,MAX=10,r2=n=>Math.round(n*100)/100;
   /* الرصيد الجاري بعد كل حركة (موجب = الشخص عليه لي) */
   const run=[];let acc=0;all.forEach(x=>{acc=r2(acc+sg(x)*x.amt);run.push(acc)});
@@ -2555,7 +2565,7 @@ ACT.smsLink=function(el){
 
 /* ---------- كشف حساب الشخص + إرسال من أي حركة ---------- */
 function stmtTable(name){
-  const W={lend:'سلف',repay_in:'سداد منه',borrow:'حساب فاتورة',repay_out:'سداد ليه'};
+  const W={lend:'سلف',goods:'بضاعة على الحساب',repay_in:'سداد منه',borrow:'حساب فاتورة',repay_out:'سداد ليه'};
   const all=S.tx.filter(x=>x.person===name&&TYPES[x.type]&&TYPES[x.type].debt).sort((a,b)=>a.t-b.t);
   let run=0;const rows=all.map(x=>{const d=TYPES[x.type].debt;run=Math.round((run+d*x.amt)*100)/100;return {x:x,d:d,run:run}});
   return '<div class="list">'+rows.reverse().map(r=>{
